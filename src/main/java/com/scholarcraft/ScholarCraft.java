@@ -24,6 +24,8 @@ import com.google.gson.Gson;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.scholarcraft.DynamicRegister.DynamicItem;
+import com.scholarcraft.ai.AIClient;
+
 
 public class ScholarCraft implements ModInitializer {
 	public static final String MOD_ID = "scholarcraft";
@@ -36,6 +38,7 @@ public class ScholarCraft implements ModInitializer {
 	public static DynamicRegister dynamicRegister = new DynamicRegister();
 	public static DataBase database = null;
 	public static Item dynamicItem;
+	public static AIClient aiClient;
 
 	@Override
 	public void onInitialize() {
@@ -82,6 +85,8 @@ public class ScholarCraft implements ModInitializer {
 				LOGGER.error("Failed to write config file: " + ex.getMessage());
 			}
 		}
+
+		initializeAI();
 
 		/*
 		 * 初始化数据库
@@ -154,5 +159,18 @@ public class ScholarCraft implements ModInitializer {
 
 	public static Identifier id(String path) {
 		return Identifier.fromNamespaceAndPath(MOD_ID, path);
+	}
+
+	private static void initializeAI(){
+		if (config.APIKey == null || config.APIKey.isBlank() || config.APIKey.equals("your-api-key-here") || config.AIbaseUrl == null || config.AIbaseUrl.isBlank() || 
+			config.model == null || config.model.isBlank() || config.systemMessage == null || config.systemMessage.isBlank())
+			{
+				LOGGER.warn("AI configuration is invalid");
+				return;
+			}
+
+		aiClient = new AIClient(config.AIbaseUrl, config.APIKey, config.model, config.systemMessage);
+
+		LOGGER.info("AIClient initialized successfully");
 	}
 }

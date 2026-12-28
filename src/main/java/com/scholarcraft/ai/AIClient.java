@@ -9,6 +9,8 @@ import java.util.Map;
 
 import com.google.gson.Gson;
 import com.scholarcraft.http.HttpService;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 public class AIClient {
     private final HttpService httpService;
@@ -19,13 +21,16 @@ public class AIClient {
     private final String systemMessage;
 
     /*
-    * @param apiUri API 完整请求地址，例如 https://api.deepseek.com/chat/completions
-    * @param apiKey API 访问密钥
-    * @param model 模型名称，例如 deepseek-flash
-    * @param systemMessage 系统提示词，用于指定 AI 的角色和行为
-    */
-    
-    public AIClient(String apiUri, String apiKey, String model, String systemMessage){
+     * @param apiUri API 完整请求地址，例如 https://api.deepseek.com/chat/completions
+     * 
+     * @param apiKey API 访问密钥
+     * 
+     * @param model 模型名称，例如 deepseek-flash
+     * 
+     * @param systemMessage 系统提示词，用于指定 AI 的角色和行为
+     */
+
+    public AIClient(String apiUri, String apiKey, String model, String systemMessage) {
         this.apiUri = apiUri;
         this.apiKey = apiKey;
         this.model = model;
@@ -34,29 +39,29 @@ public class AIClient {
         this.gson = new Gson();
     }
 
-    public String chat(String prompt) throws IOException, InterruptedException{
+    public CompletableFuture<String> chatAsync(String prompt) {
         List<Message> messages = new ArrayList<>();
-        messages.add(new Message("system",this.systemMessage));
-        messages.add(new Message("user",prompt));
+        messages.add(new Message("system", this.systemMessage));
+        messages.add(new Message("user", prompt));
 
         String body = gson.toJson(new ChatRequest(this.model, messages, false));
 
-        Map<String,String> headers = new HashMap<>();
+        Map<String, String> headers = new HashMap<>();
         headers.put("Content-Type", "application/json");
         headers.put("Authorization", "Bearer " + this.apiKey);
 
-        HttpResponse<String> response = httpService.post(this.apiUri, body, headers);
+        return httpService.postAsync(this.apiUri, body, headers)
+                .thenApply(response -> {
+                    int statusCode = response.statusCode();
+                    if (statusCode != 200) {
+                        throw new CompletionException(new IOException("请求失败,HTTP状态码:" + statusCode));
+                    }
 
-        int statusCode = response.statusCode();
-        if (statusCode != 200)
-        {
-            throw new IOException("请求失败,HTTP状态码:" + statusCode);
-        }
+                    ChatResponse chatResponse = gson.fromJson(response.body(), ChatResponse.class);
 
-        ChatResponse chatResponse = gson.fromJson(response.body(), ChatResponse.class);
+                    String content = chatResponse.getChoices().get(0).getMessage().getContent();
 
-        String content = chatResponse.getChoices().get(0).getMessage().getContent();
-
-        return content;
+                    return content;
+                });
     }
 }

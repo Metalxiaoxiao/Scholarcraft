@@ -20,6 +20,7 @@ public class HttpService {
                 .build();
     }
 
+    // post实现接口
     public HttpResponse<String> post(String uri, String body, Map<String,String> headers) throws IOException, InterruptedException{
 
         HttpRequest.Builder builder = HttpRequest.newBuilder()

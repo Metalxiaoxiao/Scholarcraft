@@ -76,13 +76,20 @@ public class DynamicRegister {
         String description;
         String namespace;
         String implementation;
+        String texture;
 
-        public DynamicDefinition(String dynamic_id, String name, String description, String namespace, String implementation) {
+        public DynamicDefinition(String dynamic_id, String name, String description,
+                                 String namespace, String implementation, String texture) {
             this.dynamic_id = dynamic_id;
             this.name = name;
             this.description = description;
             this.namespace = namespace;
             this.implementation = implementation;
+            this.texture = texture;
+        }
+
+        public String getTexture() {
+            return texture;
         }
     }
 
@@ -98,7 +105,16 @@ public class DynamicRegister {
         CustomData.update(
                 DataComponents.CUSTOM_DATA,
                 stack,
-                tag -> tag.putString("dynamic_id", dynamic_id));
+                tag -> {tag.putString("dynamic_id", dynamic_id);
+                    DynamicDefinition definition = ScholarCraft.dynamicRegister.dynamicItems.get(dynamic_id);
+                    if (definition != null) {
+                        tag.putString("display_name", definition.name);
+                        tag.putString("description", definition.description);
+                        tag.putString("namespace", definition.namespace);
+                        tag.putString("implementation", definition.implementation);
+                        tag.putString("texture", definition.texture);
+                    }
+                });
 
         return stack;
     }

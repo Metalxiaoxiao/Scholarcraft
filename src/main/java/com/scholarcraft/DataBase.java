@@ -36,6 +36,7 @@ public class DataBase {
         return true;
     }
 
+
     public boolean createDynamicItemDefinitionTable() throws Exception {
         return executeQuery("""
         CREATE TABLE IF NOT EXISTS scholarcraft_items (
@@ -45,6 +46,7 @@ public class DataBase {
             description TEXT,
             namespace VARCHAR(100) NOT NULL,
             implementation TEXT,
+            texture TEXT NOT NULL DEFAULT '',
             CONSTRAINT unique_name_namespace UNIQUE(name, namespace),
             CONSTRAINT namespace_foreign_key FOREIGN KEY(namespace) REFERENCES scholarcraft_namespaces(name) ON DELETE CASCADE
         );
@@ -56,17 +58,19 @@ public boolean updateDynamicItemDefinition(
         String name,
         String description,
         String namespace,
-        String implementation) throws Exception {
+        String implementation,
+        String texture) throws Exception {
 
     String query = """
         INSERT INTO scholarcraft_items
-            (dynamic_id, name, description, namespace, implementation)
-        VALUES (?, ?, ?, ?, ?)
+            (dynamic_id, name, description, namespace, implementation, texture)
+        VALUES (?, ?, ?, ?, ?, ?)
         ON CONFLICT(dynamic_id) DO UPDATE SET
             name = excluded.name,
             description = excluded.description,
             namespace = excluded.namespace,
-            implementation = excluded.implementation
+            implementation = excluded.implementation,
+            texture = excluded.texture
         """;
 
     try (var preparedStatement = connection.prepareStatement(query)) {
@@ -75,6 +79,7 @@ public boolean updateDynamicItemDefinition(
         preparedStatement.setString(3, description);
         preparedStatement.setString(4, namespace);
         preparedStatement.setString(5, implementation);
+        preparedStatement.setString(6, texture);
 
         preparedStatement.executeUpdate();
         return true;
@@ -86,7 +91,7 @@ getDynamicItemDefinition(String dynamicId) throws Exception {
 
     String query = """
         SELECT dynamic_id, name, description,
-               namespace, implementation
+               namespace, implementation, texture
         FROM scholarcraft_items
         WHERE dynamic_id = ?
         """;
@@ -108,7 +113,8 @@ getDynamicItemDefinition(String dynamicId) throws Exception {
                     resultSet.getString("name"),
                     resultSet.getString("description"),
                     resultSet.getString("namespace"),
-                    resultSet.getString("implementation")
+                    resultSet.getString("implementation"),
+                    resultSet.getString("texture")
             );
         }
     }
@@ -119,7 +125,7 @@ getAllDefinitions() throws Exception {
 
     String query = """
         SELECT dynamic_id, name, description,
-               namespace, implementation
+               namespace, implementation, texture
         FROM scholarcraft_items
         ORDER BY dynamic_id
         """;
@@ -139,7 +145,8 @@ getAllDefinitions() throws Exception {
                             resultSet.getString("name"),
                             resultSet.getString("description"),
                             resultSet.getString("namespace"),
-                            resultSet.getString("implementation")
+                            resultSet.getString("implementation"),
+                            resultSet.getString("texture")
                     )
             );
         }

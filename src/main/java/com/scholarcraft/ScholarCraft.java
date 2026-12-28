@@ -4,10 +4,10 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.Level;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -116,9 +116,16 @@ public class ScholarCraft implements ModInitializer {
 		// 注册一个未知物品
 
 		dynamicRegister.registerDynamicItem(new DynamicRegister.DynamicDefinition("dynamic_id_unknown", "Unknown Item",
-				"An unknown item", "dynamic_item", "unknown_behavior"));
+				"An unknown item", "dynamic_item", "unknown_behavior", ""));
 		DynamicRegister.dynamicBehaviors.put("unknown_behavior", (player, stack, definition) -> {
 			player.sendSystemMessage(Component.literal("You have used an unknown item: " + definition.name));
+		});
+
+		dynamicRegister.registerDynamicItem(new DynamicRegister.DynamicDefinition("dynamic_id_tnt", "TNT",
+				"A block of explosive TNT", "dynamic_item", "boom", ""));
+		DynamicRegister.dynamicBehaviors.put("boom", (player, stack, definition) -> {
+			player.level().explode(player, player.getX(), player.getY(), player.getZ(), 4.0F, true, Level.ExplosionInteraction.TNT);
+			player.sendSystemMessage(Component.literal("You have used TNT: " + definition.name));
 		});
 
 

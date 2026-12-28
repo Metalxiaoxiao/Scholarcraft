@@ -1,8 +1,9 @@
 package com.scholarcraft;
 
 import net.fabricmc.api.ModInitializer;
-
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -24,6 +25,7 @@ public class ScholarCraft implements ModInitializer {
 	// That way, it's clear which mod wrote info, warnings, and errors.
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 	public static Config config = new Config();
+	public static DynamicRegister dynamicRegister = new DynamicRegister();
 
 	@Override
 	public void onInitialize() {
@@ -45,7 +47,8 @@ public class ScholarCraft implements ModInitializer {
 					LOGGER.info("Config file found at: " + configFile.getAbsolutePath());
 					Gson gson = new Gson();
 					Config temp_config = gson.fromJson(reader, Config.class);
-					if (temp_config == null || temp_config.configFilePath.equals("") || temp_config.configFilePath == null) {
+					if (temp_config == null || temp_config.configFilePath == null
+							|| temp_config.configFilePath.equals("")) {
 						throw new IllegalStateException("config format is invalid");
 					}
 					config = temp_config;
@@ -64,6 +67,18 @@ public class ScholarCraft implements ModInitializer {
 				LOGGER.error("Failed to write config file: " + ex.getMessage());
 			}
 		}
+
+		ModItemIds.register(ModItemIds.create("dynamic_item"), Item::new, new Item.Properties());
+
+		ServerTickEvents.START_SERVER_TICK.register((server) -> {
+			dynamicRegister.dynamicItems.forEach((namespace, item) -> {
+				try {
+					
+				} catch (Exception e) {
+					LOGGER.error("Failed to register dynamic item: " + e.getMessage());
+				}
+			});
+		});
 
 		LOGGER.info("ScholarCraft has been initialized");
 	}

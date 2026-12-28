@@ -9,4 +9,6 @@ public class Config {
     String systemMessage = "You are a helpful assistant.";
     String databasePath = "data/scholarcraft.db";
     String databaseType = "sqlite";
+    String databaseUsername = "scholarcraft";
+    String databasePassword = "defaultpassword";
 }

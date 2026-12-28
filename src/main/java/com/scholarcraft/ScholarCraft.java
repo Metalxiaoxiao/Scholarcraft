@@ -1,7 +1,11 @@
 package com.scholarcraft;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 
@@ -11,11 +15,15 @@ import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.google.gson.Gson;
+import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.scholarcraft.DynamicRegister.DynamicItem;
 
 public class ScholarCraft implements ModInitializer {
 	public static final String MOD_ID = "scholarcraft";
@@ -26,12 +34,19 @@ public class ScholarCraft implements ModInitializer {
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 	public static Config config = new Config();
 	public static DynamicRegister dynamicRegister = new DynamicRegister();
+	public static DataBase database = null;
+	public static Item dynamicItem;
 
 	@Override
 	public void onInitialize() {
 		// This code runs as soon as Minecraft is in a mod-load-ready state.
 		// However, some things (like resources) may still be uninitialized.
 		// Proceed with mild caution.
+
+		/*
+		 * 加载配置文件
+		 */
+
 		File configFile = new File("config/scholarcraft.json");
 		try {
 			if (!configFile.exists()) {
@@ -68,12 +83,66 @@ public class ScholarCraft implements ModInitializer {
 			}
 		}
 
-		ModItemIds.register(ModItemIds.create("dynamic_item"), Item::new, new Item.Properties());
+		/*
+		 * 初始化数据库
+		 */
+		try {
+			database = new DataBase("jdbc:sqlite:" + config.databasePath, config.databaseUsername,
+					config.databasePassword);
+		} catch (Exception e) {
+			LOGGER.error("Failed to load SQLite database: " + e.getMessage());
+		}
+
+		/*
+		 * 注册静态ID
+		 * 注意：这里注册的ID在游戏启动时就已经固定了，不能动态修改
+		 */
+		dynamicItem = ModItemIds.register(ModItemIds.create("dynamic_item"), DynamicItem::new, new Item.Properties());
+
+		/*
+		 * 查数据库，开始注册动态ID
+		 */
+		try {
+			List<DynamicRegister.DynamicDefinition> definitions = database.getAllDefinitions();
+			if (definitions != null) {
+				for (DynamicRegister.DynamicDefinition definition : definitions) {
+					dynamicRegister.registerDynamicItem(definition);
+				}
+			}
+		} catch (Exception e) {
+			LOGGER.error("Failed to load dynamic items from database: " + e.getMessage());
+		}
+
+		// 注册一个未知物品
+
+		dynamicRegister.registerDynamicItem(new DynamicRegister.DynamicDefinition("dynamic_id_unknown", "Unknown Item",
+				"An unknown item", "dynamic_item", "unknown_behavior"));
+		DynamicRegister.dynamicBehaviors.put("unknown_behavior", (player, stack, definition) -> {
+			player.sendSystemMessage(Component.literal("You have used an unknown item: " + definition.name));
+		});
+
+
+		CommandRegistrationCallback.EVENT.register(
+				(dispatcher, registryAccess, environment) -> {
+				dispatcher.register(Commands.literal("getDynamicItem")
+				.then(Commands.argument("dynamic_id",StringArgumentType.word())
+				.executes(context -> {
+				String dynamicId = StringArgumentType.getString(context, "dynamic_id");
+				context.getSource().getPlayer().getInventory()
+						.add(DynamicRegister.createDynamicStack(dynamicId));
+				context.getSource().sendSuccess(() -> Component.literal("You entered: " + dynamicId), false);
+						return Command.SINGLE_SUCCESS;
+					})));
+				});
+
+		/*
+		 * 每游戏刻执行回调
+		 */
 
 		ServerTickEvents.START_SERVER_TICK.register((server) -> {
 			dynamicRegister.dynamicItems.forEach((namespace, item) -> {
 				try {
-					
+
 				} catch (Exception e) {
 					LOGGER.error("Failed to register dynamic item: " + e.getMessage());
 				}

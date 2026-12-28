@@ -6,6 +6,7 @@ import java.net.http.HttpResponse;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
 
 import java.util.*;
 import java.io.*;
@@ -21,7 +22,14 @@ public class HttpService {
     }
 
     // post实现接口
-    public HttpResponse<String> post(String uri, String body, Map<String,String> headers) throws IOException, InterruptedException{
+    public CompletableFuture<HttpResponse<String>> postAsync(String uri, String body, Map<String,String> headers){
+
+        HttpRequest request = buildPostRequest(uri, body, headers);
+
+        return client.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpRequest buildPostRequest(String uri, String body, Map<String,String> headers){
 
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                                         .uri(URI.create(uri))
@@ -32,12 +40,8 @@ public class HttpService {
         for (Map.Entry<String, String> entry : headers.entrySet()) {
             builder.header(entry.getKey(), entry.getValue());
         }
-
-        HttpRequest request =  builder.POST(HttpRequest.BodyPublishers.ofString(body))
-                                        .build();
-
-
-        return client.send(request, HttpResponse.BodyHandlers.ofString());
+        
+        return builder.POST(HttpRequest.BodyPublishers.ofString(body)).build();
     }
 
 }

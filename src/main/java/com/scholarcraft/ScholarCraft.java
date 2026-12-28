@@ -26,7 +26,6 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.scholarcraft.DynamicRegister.DynamicItem;
 import com.scholarcraft.ai.AIClient;
 
-
 public class ScholarCraft implements ModInitializer {
 	public static final String MOD_ID = "scholarcraft";
 
@@ -86,6 +85,10 @@ public class ScholarCraft implements ModInitializer {
 			}
 		}
 
+		/*
+		 * 初始化AI接口
+		 */
+
 		initializeAI();
 
 		/*
@@ -133,20 +136,42 @@ public class ScholarCraft implements ModInitializer {
 			player.sendSystemMessage(Component.literal("You have used TNT: " + definition.name));
 		});
 
+		CommandRegistrationCallback.EVENT.register(
+				(dispatcher, registryAccess, environment) -> {
+					dispatcher.register(Commands.literal("getDynamicItem")
+							.then(Commands.argument("dynamic_id", StringArgumentType.word())
+									.executes(context -> {
+										String dynamicId = StringArgumentType.getString(context, "dynamic_id");
+										context.getSource().getPlayer().getInventory()
+												.add(DynamicRegister.createDynamicStack(dynamicId));
+										context.getSource().sendSuccess(
+												() -> Component.literal("You entered: " + dynamicId), false);
+										return Command.SINGLE_SUCCESS;
+									})));
+				});
 
 		CommandRegistrationCallback.EVENT.register(
 				(dispatcher, registryAccess, environment) -> {
-				dispatcher.register(Commands.literal("getDynamicItem")
-				.then(Commands.argument("dynamic_id",StringArgumentType.word())
-				.executes(context -> {
-				String dynamicId = StringArgumentType.getString(context, "dynamic_id");
-				context.getSource().getPlayer().getInventory()
-						.add(DynamicRegister.createDynamicStack(dynamicId));
-				context.getSource().sendSuccess(() -> Component.literal("You entered: " + dynamicId), false);
-						return Command.SINGLE_SUCCESS;
-					})));
+					dispatcher.register(Commands.literal("aiChat")
+							.then(Commands.argument("prompt", StringArgumentType.greedyString())
+									.executes(context -> {
+										String prompt = StringArgumentType.getString(context, "prompt");
+										if (aiClient == null) return 0;
+										aiClient.chatAsync(prompt).thenAccept(result -> {
+											context.getSource().getServer().execute(() -> {
+												context.getSource().getPlayer()
+														.sendSystemMessage(Component.literal(result));
+											});
+										})
+										.exceptionally(error -> {
+											context.getSource().getServer().execute(() -> {
+												context.getSource().getPlayer().sendSystemMessage(Component.literal("AI 请求失败"));
+											});
+											return null;
+										});
+										return Command.SINGLE_SUCCESS;
+									})));
 				});
-
 		/*
 		 * 每游戏刻执行回调
 		 */
@@ -168,13 +193,14 @@ public class ScholarCraft implements ModInitializer {
 		return Identifier.fromNamespaceAndPath(MOD_ID, path);
 	}
 
-	private static void initializeAI(){
-		if (config.APIKey == null || config.APIKey.isBlank() || config.APIKey.equals("your-api-key-here") || config.AIbaseUrl == null || config.AIbaseUrl.isBlank() || 
-			config.model == null || config.model.isBlank() || config.systemMessage == null || config.systemMessage.isBlank())
-			{
-				LOGGER.warn("AI configuration is invalid");
-				return;
-			}
+	private static void initializeAI() {
+		if (config.APIKey == null || config.APIKey.isBlank() || config.APIKey.equals("your-api-key-here")
+				|| config.AIbaseUrl == null || config.AIbaseUrl.isBlank() ||
+				config.model == null || config.model.isBlank() || config.systemMessage == null
+				|| config.systemMessage.isBlank()) {
+			LOGGER.warn("AI configuration is invalid");
+			return;
+		}
 
 		aiClient = new AIClient(config.AIbaseUrl, config.APIKey, config.model, config.systemMessage);
 
